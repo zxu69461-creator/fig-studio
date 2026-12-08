@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Figure Studio · Protected Access</title>
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+  <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b6b93'/%3E%3Crect x='9' y='15' width='14' height='10' rx='2.5' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M12 15v-3.5a4 4 0 0 1 8 0V15' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='20' r='1.4' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./studio.css?v=1" />
+</head>
+<body>
+  <!-- ZERO-PLAINTEXT LOCK SCREEN (no project names, slugs, or titles exist before decryption) -->
+  <main id="lockView" class="lock-shell">
+    <div class="lock-card" id="lockCard">
+      <div class="lock-top">
+        <span class="lock-tag">Protected Review Hub</span>
+        <button class="icon-btn" id="lockThemeBtn" type="button" title="切换明暗主题">明/暗</button>
+      </div>
+
+      <div class="lock-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+          <path d="M8 11V7.5a4 4 0 0 1 8 0V11"></path>
+          <circle cx="12" cy="16" r="1.3" fill="currentColor"></circle>
+        </svg>
+      </div>
+
+      <h1 class="lock-title">Figure Review Studio</h1>
+      <p class="lock-desc">
+        所有作图候选、说明与目录均在本地经 <strong>AES-256-GCM</strong> 信封加密后托管。
+        密码仅在当前浏览器内存中通过 <strong>WebCrypto PBKDF2-SHA256</strong> 本地派生密钥，绝不上传至任何服务器。
+      </p>
+
+      <form id="unlockForm" class="unlock-form" autocomplete="off">
+        <div class="pwd-wrap">
+          <input
+            id="pwdInput"
+            class="pwd-input"
+            type="password"
+            placeholder="请输入访问密码…"
+            autocomplete="current-password"
+            spellcheck="false"
+            autocapitalize="off"
+            autofocus
+            required
+          />
+          <button id="togglePwdBtn" class="eye-btn" type="button" aria-label="显示或隐藏密码">显示</button>
+        </div>
+
+        <label class="session-opt">
+          <input id="rememberTab" type="checkbox" checked />
+          <span>仅在当前标签页保持解锁（关闭页面或点击锁定后立即清除内存密钥）</span>
+        </label>
+
+        <button id="unlockBtn" class="btn btn-lg" type="submit">
+          <span id="unlockBtnText">本地解密进入</span>
+        </button>
+      </form>
+
+      <div id="lockError" class="lock-error" role="alert" hidden></div>
+
+      <div class="lock-foot">
+        <span>Zero-Plaintext E2E</span>
+        <span>PBKDF2 600k &middot; AES-256-GCM</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- UNLOCKED STUDIO PORTAL (populated strictly after client-side AES-256-GCM decryption) -->
+  <div class="app" id="appRoot" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div>
+          <div class="brand-title"><span class="dot-live"></span> Figure Studio</div>
+          <div class="brand-sub" id="catalogMeta">E2E Encrypted &middot; Zero-Plaintext</div>
+        </div>
+        <button class="icon-btn" id="portalThemeBtn" type="button" title="切换明暗主题">明/暗</button>
+      </div>
+      <div class="sidebar-tools">
+        <button class="icon-btn" id="refreshBtn" type="button" title="拉取最新加密目录">刷新</button>
+        <button class="icon-btn" id="syncCfgBtn" type="button" title="配置可选加密云端自动回传">云回传</button>
+        <button class="icon-btn btn-danger-soft" id="lockNowBtn" type="button" title="立即清除密钥并锁定">锁定</button>
+      </div>
+      <div class="filter-row">
+        <input id="searchBox" type="text" placeholder="筛选课题 / 阶段…" />
+      </div>
+      <div id="navList" class="nav-list"></div>
+      <div class="sidebar-foot" id="syncStatusFoot">回传模式：本地摘要复制</div>
+    </aside>
+
+    <div class="content-col" id="contentCol">
+      <div class="empty-msg">正在解密加载…</div>
+    </div>
+  </div>
+
+  <!-- FIXED BOTTOM SUBMIT BAR -->
+  <div class="sticky-bar" id="stickyBar" hidden>
+    <button class="btn btn-sec" id="toggleSbBtn" type="button" title="折叠/展开左侧课题栏">☰</button>
+    <input id="globalNote" type="text" placeholder="整体微调意见（可选，如：配色倾向、字号、微调说明）…" />
+    <button class="btn btn-sec" id="copyBtn" type="button">复制摘要</button>
+    <button class="btn btn-sec" id="exportBtn" type="button">导出 JSON</button>
+    <button class="btn btn-ok" id="submitBtn" type="button">确认提交</button>
+    <span class="status-pill" id="saveStatus"></span>
+  </div>
+
+  <!-- SUBMIT RESULT / COPY MODAL -->
+  <div class="modal-backdrop" id="submitModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
+      <div class="modal-head">
+        <h2 id="submitModalTitle">选择已确认</h2>
+        <button class="icon-btn" id="closeSubmitModalBtn" type="button">关闭</button>
+      </div>
+      <p class="modal-desc" id="submitModalDesc"></p>
+      <label class="modal-label" for="submitReplyBox">可直接粘贴回复到对话的摘要：</label>
+      <textarea id="submitReplyBox" class="modal-textarea" rows="4" readonly></textarea>
+      <div class="modal-actions">
+        <button class="btn btn-ok" id="modalCopyReplyBtn" type="button">一键复制回复</button>
+        <button class="btn btn-sec" id="modalDownloadBtn" type="button">下载 picks.json</button>
+        <button class="btn btn-sec" id="modalOpenSyncBtn" type="button">配置云端自动回传</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPTIONAL ENCRYPTED CLOUD WRITE-BACK CONFIG MODAL -->
+  <div class="modal-backdrop" id="syncModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+      <div class="modal-head">
+        <h2 id="syncModalTitle">可选：加密云端自动回传</h2>
+        <button class="icon-btn" id="closeSyncModalBtn" type="button">关闭</button>
+      </div>
+      <p class="modal-desc">
+        不配置也可正常使用（点“确认提交”后一键复制摘要回复即可）。<br />
+        若希望在手机/外网点击提交后<strong>自动加密写回你的私有仓库</strong>，请填写一枚
+        <strong>仅限单仓库 Contents (Read &amp; write)</strong> 权限的 Fine-grained GitHub PAT。
+        Token 会用当前主密码派生的密钥经 <strong>AES-256-GCM 加密后</strong>保存在本设备浏览器中，绝不上传至公开仓库；
+        回传的选择 JSON 也会先在本地 <strong>AES-256-GCM 加密</strong>再写入。
+      </p>
+      <div class="modal-kv">目标私有仓库：<code id="syncRepoLabel">（未配置）</code></div>
+      <label class="modal-label" for="patInput">Fine-grained GitHub Token（仅限上述私有仓库）：</label>
+      <input id="patInput" class="pwd-input" type="password" placeholder="粘贴 Fine-grained Token…" autocomplete="off" spellcheck="false" />
+      <div id="syncModalMsg" class="modal-msg" hidden></div>
+      <div class="modal-actions">
+        <button class="btn" id="savePatBtn" type="button">加密保存并测试</button>
+        <button class="btn btn-sec btn-danger-soft" id="clearPatBtn" type="button">清除本机 Token</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN LIGHTBOX (single zoom, side-by-side Ref vs Candidate, or full assembled SVG figure) -->
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lb-bar" id="lbBar">
+      <div id="lbTitle" class="lb-title"></div>
+      <div class="lb-controls">
+        <button class="lb-btn" id="lbMinus" type="button">−</button>
+        <span id="lbZoomLabel" class="lb-zoom-label">适应</span>
+        <button class="lb-btn" id="lbPlus" type="button">+</button>
+        <button class="lb-btn" id="lbReset" type="button">适应</button>
+        <button class="lb-btn" id="lbClose" type="button">关闭 (Esc)</button>
+      </div>
+    </div>
+    <div class="lb-stage" id="lbStage"></div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="./studio.js?v=1"></script>
+</body>
+</html>
